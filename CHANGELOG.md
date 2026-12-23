@@ -2,9 +2,19 @@
 
 ## Unreleased
 
+## 3.9.0
+
 ### Added
 
-- Added `StringFieldConditionBuilder::like()` for [REST v3 pattern matching](src/Filters/docs/README.md#matching-text-with-like) on supported string fields ([#737](https://github.com/bitrix24/b24phpsdk/pull/737))
+- Added [REST v3 pattern matching](src/Filters/docs/README.md#matching-text-with-like) with `StringFieldConditionBuilder::like()`. Use `%` for any number of characters and `_` for one character. The SDK preserves escapes and rejects empty patterns and unpaired trailing backslashes. Supported fields and length limits depend on the REST method ([#737](https://github.com/bitrix24/b24phpsdk/pull/737))
+
+### Changed
+
+- Updated the development configuration for Rector 2.9 ([#737](https://github.com/bitrix24/b24phpsdk/pull/737))
+
+### Fixed
+
+- `Documentation::getSchema()` now requests the complete REST v3 schema even when `documentation` returns an index. The schema command removes authenticated server URLs and preserves the existing snapshot if the response is invalid or still contains the webhook key. The coverage report counts the index and the full document separately ([1dda7a5e](https://github.com/bitrix24/b24phpsdk/commit/1dda7a5e04fd6d6ae75c450871672999058af26b))
 
 ## 3.8.0
 
