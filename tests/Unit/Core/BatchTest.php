@@ -80,7 +80,7 @@ class BatchTest extends TestCase
         }
 
         $this->assertNotEmpty($capturedCommands);
-        $capturedCommand = urldecode((string)array_shift($capturedCommands));
+        $capturedCommand = urldecode(array_shift($capturedCommands));
         $this->assertStringContainsString('filter[companyId]=&', $capturedCommand);
         $this->assertStringContainsString('filter[nested][value]=&', $capturedCommand);
     }
