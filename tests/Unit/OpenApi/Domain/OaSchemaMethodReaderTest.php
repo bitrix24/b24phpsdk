@@ -22,6 +22,20 @@ use Symfony\Component\Filesystem\Filesystem;
 class OaSchemaMethodReaderTest extends TestCase
 {
     #[Test]
+    public function itDoesNotCountTheIndexAliasAsTheFullDocument(): void
+    {
+        $filesystem = new Filesystem();
+        $reader = new OaSchemaMethodReader($filesystem, new OaToSdkMethodNormalizationPolicy());
+        $file = $filesystem->tempnam(sys_get_temp_dir(), 'oa-index-');
+        try {
+            $filesystem->dumpFile($file, '{"paths":{"/documentation":{},"/rest.documentation.index":{}}}');
+            $this->assertSame(['rest.documentation.index'], $reader->readMethodNames($file));
+        } finally {
+            $filesystem->remove($file);
+        }
+    }
+
+    #[Test]
     public function itReadsAndNormalizesMethodsFromOpenApiSnapshot(): void
     {
         $oaSchemaMethodReader = new OaSchemaMethodReader(new Filesystem(), new OaToSdkMethodNormalizationPolicy());
@@ -29,8 +43,8 @@ class OaSchemaMethodReaderTest extends TestCase
         $methods = $oaSchemaMethodReader->readMethodNames(__DIR__ . '/Fixtures/openapi-methods.json');
 
         $this->assertSame([
-            'documentation',
             'main.eventlog.list',
+            'rest.documentation.openapi',
             'tasks.task.get',
         ], $methods);
     }

@@ -36,7 +36,7 @@ readonly class OaToSdkMethodNormalizationPolicy
     public function __construct()
     {
         $this->methodAliases = [
-            'rest.documentation.openapi' => 'documentation',
+            'documentation' => 'rest.documentation.openapi',
         ];
         $this->ignoredMethods = [];
         $this->scopeAliases = [
@@ -64,7 +64,7 @@ readonly class OaToSdkMethodNormalizationPolicy
 
     public function deriveScope(string $methodName): string
     {
-        if (!str_contains($methodName, '.')) {
+        if (!str_contains($methodName, '.') || str_starts_with($methodName, 'rest.documentation.')) {
             return self::NO_SCOPE;
         }
 

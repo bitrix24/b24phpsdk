@@ -25,7 +25,8 @@ class OaToSdkMethodNormalizationPolicyTest extends TestCase
         $oaToSdkMethodNormalizationPolicy = new OaToSdkMethodNormalizationPolicy();
 
         $this->assertSame('main.eventlog.list', $oaToSdkMethodNormalizationPolicy->normalizeOaMethodName('/main.eventlog.list'));
-        $this->assertSame('documentation', $oaToSdkMethodNormalizationPolicy->normalizeOaMethodName('/rest.documentation.openapi'));
+        $this->assertSame('rest.documentation.openapi', $oaToSdkMethodNormalizationPolicy->normalizeOaMethodName('/rest.documentation.openapi'));
+        $this->assertSame('rest.documentation.openapi', $oaToSdkMethodNormalizationPolicy->normalizeOaMethodName('/documentation'));
     }
 
     #[Test]
@@ -36,7 +37,7 @@ class OaToSdkMethodNormalizationPolicyTest extends TestCase
         $this->assertSame('main', $oaToSdkMethodNormalizationPolicy->deriveScope('main.eventlog.list'));
         $this->assertSame('–', $oaToSdkMethodNormalizationPolicy->deriveScope('documentation'));
         $this->assertTrue($oaToSdkMethodNormalizationPolicy->isScopeCompatible('tasks.task.get', 'task'));
-        $this->assertTrue($oaToSdkMethodNormalizationPolicy->isScopeCompatible('documentation', ''));
+        $this->assertTrue($oaToSdkMethodNormalizationPolicy->isScopeCompatible('rest.documentation.openapi', ''));
         $this->assertFalse($oaToSdkMethodNormalizationPolicy->isScopeCompatible('main.eventlog.list', 'task'));
     }
 

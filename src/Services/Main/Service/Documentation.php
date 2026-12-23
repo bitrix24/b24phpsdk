@@ -33,19 +33,19 @@ use Bitrix24\SDK\Services\Main\Result\UserProfileResult;
 class Documentation extends AbstractService
 {
     /**
-     * Method returns documentation in openapi format
+     * Fetch the complete OpenAPI schema. The documentation alias may return only an index.
      *
      * @throws BaseException
      * @throws TransportException
      */
     #[ApiEndpointMetadata(
-        'documentation',
+        'rest.documentation.openapi',
         '',
         'Get documentation in Open API format',
         ApiVersion::v3
     )]
     public function getSchema(): DocumentationResult
     {
-        return new DocumentationResult($this->core->call('documentation', apiVersion: ApiVersion::v3));
+        return new DocumentationResult($this->core->call('rest.documentation.openapi', apiVersion: ApiVersion::v3));
     }
 }

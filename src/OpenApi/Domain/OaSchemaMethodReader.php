@@ -45,6 +45,11 @@ readonly class OaSchemaMethodReader
         $schema = json_decode($payload, true, 512, JSON_THROW_ON_ERROR);
         $paths = $schema['paths'] ?? [];
 
+        // On portals with a documentation index the short route aliases the index, not the full schema.
+        if (isset($paths['/rest.documentation.index'])) {
+            unset($paths['/documentation']);
+        }
+
         $methods = [];
         foreach (array_keys($paths) as $pathName) {
             $normalizedMethodName = $this->normalizationPolicy->normalizeOaMethodName($pathName);

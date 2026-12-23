@@ -37,7 +37,10 @@ class DocumentationTest extends TestCase
     {
         $documentationResult = $this->documentation->getSchema();
 
-        $this->assertTrue(json_validate($documentationResult->getPayload()));
+        $schema = json_decode($documentationResult->getPayload(), true, flags: JSON_THROW_ON_ERROR);
+        self::assertIsString($schema['openapi'] ?? null);
+        self::assertIsArray($schema['paths'] ?? null);
+        self::assertNotEmpty($schema['paths']);
     }
 
     #[\Override]
