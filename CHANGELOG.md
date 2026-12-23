@@ -4,7 +4,7 @@
 
 ### Added
 
-- Added `StringFieldConditionBuilder::like()` for [REST v3 pattern matching](src/Filters/docs/README.md#matching-text-with-like) on supported string fields
+- Added `StringFieldConditionBuilder::like()` for [REST v3 pattern matching](src/Filters/docs/README.md#matching-text-with-like) on supported string fields ([#737](https://github.com/bitrix24/b24phpsdk/pull/737))
 
 ## 3.8.0
 
