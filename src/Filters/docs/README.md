@@ -251,7 +251,7 @@ $filter = (new TaskFilter())
 
 ### Matching text with `like()`
 
-A string field must explicitly support `like`. For example, [REST v3 lead lists](https://apidocs.bitrix24.com/api-reference/crm/rest-v3/items/crm-entity-list-rest-v3.html) accept `address.city` on portals with this feature enabled. The API rejects this operator on the lead’s `title` field. Check the method documentation for field support and pattern length limits.
+A string field must explicitly support `like`. Support varies by CRM version. For example, [REST v3 lead lists](https://apidocs.bitrix24.com/api-reference/crm/rest-v3/items/crm-entity-list-rest-v3.html) may accept `like` on `address.city` and reject it on `title`. Check the method documentation for field support and pattern length limits.
 
 Use `%` for zero or more characters and `_` for exactly one. The SDK sends the pattern unchanged. For example, `Бор%` matches `Бор` and `Борисоглебск` and excludes `Сосновый Бор`. Escape literal wildcards and backslashes with a backslash. In single-quoted PHP strings, use `'100\%'` for a literal percent sign after `100`, `'A\_B'` for `A_B`, and `'A\\\\B'` for `A\B`.
 

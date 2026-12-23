@@ -16,6 +16,15 @@ The [CRM list documentation](https://apidocs.bitrix24.com/api-reference/crm/rest
 
 The 12 new cases failed before the implementation and passed afterwards. Running the README example against a local HTTP fixture verified the v3 endpoint, the exact JSON body and the two returned IDs. A simulated invalid-filter response for `title` raised the SDK exception after one POST.
 
-The test portal uses simple CRM with leads disabled. Both a query limited to an ID and queries with `like` returned HTTP 403 (`BITRIX_REST_V3_EXCEPTION_ACCESSDENIEDEXCEPTION`). No records were created. The OpenAPI command produced an index with no inline paths, so the checked-in schema was preserved.
+The first portal run returned HTTP 403 with leads disabled. The OpenAPI command produced an index with no inline paths, so the checked-in schema was preserved.
 
-For live acceptance, use a portal with leads enabled and a restricted CRM user. Limit the list to five test IDs, select only `id` and pass `["address.city", "like", "Бор%"]`. Check the exact IDs for Бор and Борисоглебск. Exclude Сосновый Бор, an empty address and an inaccessible lead in Бор. Verify that a rejected `title` condition surfaces the REST error without a second, unfiltered request.
+After leads were enabled, we verified the stored addresses on four temporary leads. Each REST v3 pattern query selected only `id` and used the four fixture IDs as a filter. The returned IDs matched the expected sets for all five patterns.
+
+- `Бор%` matched Бор and Борисоглебск.
+- `Б_р` and `Бор` each matched only Бор.
+- `%Бор` matched Бор and Сосновый Бор.
+- `Бор\%` matched no records. The empty address never matched.
+
+On this portal both `title` and `statusDescription` returned HTTP 400 with `BITRIX_REST_V3_EXCEPTION_UNKNOWNFILTEROPERATOREXCEPTION`. The SDK surfaced the code after one HTTP request in each case. All four leads were removed, an ID-only control returned no active records and the temporary webhook was revoked.
+
+The test ran under an administrator account. Verifying that an inaccessible lead in Бор is excluded requires a restricted CRM account.
