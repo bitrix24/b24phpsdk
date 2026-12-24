@@ -28,7 +28,7 @@ class DevWebhookResolver
         }
 
         foreach ([self::PLAYGROUND_WEBHOOK, self::WEBHOOK] as $envName) {
-            $value = $this->readEnvironmentVariable($envName);
+            $value = self::readEnvironmentVariable($envName);
             if ($value !== null) {
                 return $value;
             }
@@ -39,7 +39,23 @@ class DevWebhookResolver
         );
     }
 
-    private function readEnvironmentVariable(string $envName): ?string
+    /** Coverage must target the selected portal even when a separate playground is configured. */
+    public static function resolveForCoverage(#[\SensitiveParameter] ?string $explicitWebhook): string
+    {
+        $webhook = trim($explicitWebhook ?? self::readEnvironmentVariable(self::WEBHOOK) ?? '');
+        // GNU Make preserves matching quotes from tests/.env.local on export.
+        if ($explicitWebhook === null && strlen($webhook) >= 2 && in_array($webhook[0], ['"', "'"], true) && $webhook[0] === $webhook[-1]) {
+            $webhook = substr($webhook, 1, -1);
+        }
+
+        if ($webhook === '') {
+            throw new InvalidArgumentException('Set BITRIX24_WEBHOOK or pass --webhook.');
+        }
+
+        return $webhook;
+    }
+
+    private static function readEnvironmentVariable(string $envName): ?string
     {
         $value = $_ENV[$envName] ?? $_SERVER[$envName] ?? getenv($envName);
         if ($value === false) {

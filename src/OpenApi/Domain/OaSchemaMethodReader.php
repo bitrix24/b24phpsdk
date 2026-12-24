@@ -41,9 +41,12 @@ readonly class OaSchemaMethodReader
             throw new RuntimeException(sprintf('Unable to read OpenAPI schema file "%s"', $schemaFile));
         }
 
-        /** @var array{paths?: array<string, mixed>} $schema */
-        $schema = json_decode($payload, true, 512, JSON_THROW_ON_ERROR);
-        $paths = $schema['paths'] ?? [];
+        $paths = get_object_vars(OaSchemaDocument::decode($payload)->paths);
+
+        // On portals with a documentation index the short route aliases the index, not the full schema.
+        if (isset($paths['/rest.documentation.index'])) {
+            unset($paths['/documentation']);
+        }
 
         $methods = [];
         foreach (array_keys($paths) as $pathName) {

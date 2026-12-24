@@ -6,15 +6,48 @@ depends on that portal's permissions, installed modules and available methods. I
 not the entire Bitrix24 API catalog, PHPUnit code coverage, or evidence that all
 methods were exercised live.
 
-REST API v3 uses the separate `make -s sdk-coverage-v3-show` report against
-`docs/open-api/openapi.json`. Refresh that baseline with `make oa-schema-build`.
-Do not combine the v1 and v3 denominators.
+## Refresh and compare snapshots
 
-## Options
+Set `BITRIX24_WEBHOOK` in the ignored `tests/.env.local` file. The Make targets
+for schema generation and v1 coverage pass the variable by name to Docker.
+If you export the variable in your shell instead, use `make -e` so it takes
+precedence over the default value in `tests/.env`.
+The CLI still accepts an explicit `--webhook` for compatibility. Prefer the
+environment variable to keep credentials out of process arguments and shell history.
+
+```sh
+make oa-schema-build
+make sdk-coverage-v3-show
+make sdk-coverage-v3-show ARGS='--schema-file=docs/open-api/openapi.json'
+```
+
+The build stores the full document in `var/open-api/openapi.json`, outside Git.
+The command removes authenticated server URLs, checks the document structure
+and rejects a remaining webhook key before replacing the local file.
+The snapshot can still contain portal-specific fields. Keep it private.
+If the build fails, stop and resolve the error before measuring coverage.
+The previous file remains available and may be out of date.
+
+The v3 reports, metadata command and SDK generators prefer the local snapshot
+when present. Without a local copy, the CLI
+uses the checked-in reference in `docs/open-api/openapi.json`. Use
+`--schema-file` to select a file explicitly on commands that support this option. Review
+generated code for portal-specific fields before sharing it.
+The Make targets for building the document and
+reporting v3 method coverage give PHP a 256 MiB memory limit for large catalogs.
+
+Each distinct REST route name counts once, even when a path accepts both
+GET and POST. Routes generated for different smart process IDs have distinct
+names. Compare SDK versions on the same snapshot and record the measurement
+date and catalog source. Keep v1 and v3 denominators separate.
+
+## Legacy report
+
+### Options
 
 | Option | Values and behavior |
 |---|---|
-| `--webhook` | Required incoming webhook URL. Treat the URL as a credential. |
+| `--webhook` | Optional override for `BITRIX24_WEBHOOK`. One of the two is required. |
 | `--show` | `scope-stat` reports scope counts; `uncovered` lists methods for one scope. |
 | `--scope` | A known SDK scope code, such as `crm` or `task`. Required for `uncovered`; optionally restricts `scope-stat` to one scope. |
 | `--format` | `table` (default) or `json`. Requires `--show`. |
@@ -26,7 +59,7 @@ Unknown values and invalid combinations fail before portal initialization. Scope
 codes are the SDK's `Scope::getAvailableScopeCodes()` values; they need not match a
 method-name prefix (for example, scope `task` includes `tasks.*` methods).
 
-## Examples
+### Examples
 
 The Make target loads the existing configured webhook and runs without a TTY:
 
@@ -37,21 +70,18 @@ make -s sdk-coverage-v1-show ARGS='--format=json'
 make -s sdk-coverage-v1-show ARGS='--show=uncovered --scope=crm --format=json'
 ```
 
-For direct JSON output, use Docker Compose's `--no-TTY` (or `-T`) and Symfony's
-`--no-interaction`. The following URL is a placeholder:
+For direct JSON output with an exported `BITRIX24_WEBHOOK`, run
 
 ```sh
-docker compose run --rm --no-TTY php-cli php bin/console \
+docker compose run --rm --no-TTY -e BITRIX24_WEBHOOK php-cli php bin/console \
   b24-dev:show-sdk-coverage-statistics \
-  --webhook='https://your-domain.bitrix24.com/rest/1/REPLACE_WITH_TOKEN/' \
-  --no-interaction --show=uncovered --scope=crm --format=json
+  --no-interaction --show=scope-stat --format=json
 ```
 
 To use the menu, omit `--show`, `--scope`, `--format` and `--no-interaction` from a
 direct interactive invocation. The Make target always selects `scope-stat`.
 
-Use `make -s` to suppress Make's command echo, which may contain the webhook.
-Avoid saving credential-bearing shell history or logs. JSON stdout contains one
+Use `make -s` to suppress Make's command echo for scripts. JSON stdout contains one
 JSON document with no splash screen, progress bar, menu, ANSI decoration or trace.
 Docker lifecycle messages may appear on stderr.
 

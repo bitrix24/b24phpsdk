@@ -38,7 +38,7 @@ class ApiClient implements ApiClientInterface
     /**
      * @const string
      */
-    protected const string SDK_VERSION = '3.8.0';
+    protected const string SDK_VERSION = '3.9.0';
 
     protected const string SDK_USER_AGENT = 'b24-php-sdk-vendor';
 
