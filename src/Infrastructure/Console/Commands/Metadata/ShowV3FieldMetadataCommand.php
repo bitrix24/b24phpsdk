@@ -15,6 +15,7 @@ namespace Bitrix24\SDK\Infrastructure\Console\Commands\Metadata;
 
 use Bitrix24\SDK\Core\Exceptions\BaseException;
 use Bitrix24\SDK\OpenApi\Domain\OaFieldListMethodResolver;
+use Bitrix24\SDK\OpenApi\Domain\OaSchemaDocument;
 use InvalidArgumentException;
 use JsonException;
 use RuntimeException;
@@ -31,7 +32,7 @@ use Throwable;
 
 #[AsCommand(
     name: 'b24-dev:show-v3-field-metadata',
-    description: 'show v3 field metadata for an exact entity from the checked-in OpenAPI snapshot',
+    description: 'show v3 field metadata for an exact entity from the OpenAPI snapshot',
     hidden: false
 )]
 class ShowV3FieldMetadataCommand extends Command
@@ -53,7 +54,7 @@ class ShowV3FieldMetadataCommand extends Command
     {
         $this
             ->setHelp(
-                'Read the checked-in OpenAPI snapshot, resolve an exact v3 entity key, call <entity>.field.list, and print field metadata as json or table.'
+                'Read the OpenAPI snapshot, resolve an exact v3 entity key, call <entity>.field.list, and print field metadata as json or table.'
             )
             ->addArgument(
                 self::ENTITY,
@@ -77,8 +78,8 @@ class ShowV3FieldMetadataCommand extends Command
                 self::SCHEMA_FILE,
                 null,
                 InputOption::VALUE_REQUIRED,
-                'Path to checked-in OpenAPI schema snapshot',
-                'docs/open-api/openapi.json'
+                'Path to OpenAPI schema snapshot',
+                OaSchemaDocument::defaultFile()
             );
     }
 

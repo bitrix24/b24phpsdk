@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace Bitrix24\SDK\Infrastructure\Console\Commands\Documentation;
 
+use Bitrix24\SDK\OpenApi\Domain\OaSchemaDocument;
 use Bitrix24\SDK\OpenApi\Domain\V3BuilderCoverageAuditor;
 use Bitrix24\SDK\OpenApi\Domain\V3BuilderCoverageReport;
 use Psr\Log\LoggerInterface;
@@ -68,8 +69,8 @@ class ShowV3BuilderCoverageCommand extends Command
                 self::OPTION_SCHEMA_FILE,
                 null,
                 InputOption::VALUE_REQUIRED,
-                'Path to the checked-in OpenAPI schema snapshot',
-                'docs/open-api/openapi.json'
+                'Path to the OpenAPI schema snapshot',
+                OaSchemaDocument::defaultFile()
             )
             ->addOption(self::OPTION_SHOW_UNMAPPED, null, InputOption::VALUE_NONE, 'Print DTOs without an SDK mapping')
             ->addOption(self::OPTION_SHOW_MISSING_SELECT, null, InputOption::VALUE_NONE, 'Print entities missing a selectBuilder')

@@ -14,6 +14,7 @@ declare(strict_types=1);
 namespace Bitrix24\SDK\Infrastructure\Console\Commands\Documentation;
 
 use Bitrix24\SDK\Attributes\Services\AttributesParser;
+use Bitrix24\SDK\OpenApi\Domain\OaSchemaDocument;
 use Bitrix24\SDK\OpenApi\Domain\OaSchemaMethodReader;
 use Bitrix24\SDK\OpenApi\Domain\OaSdkCoverageCalculator;
 use Bitrix24\SDK\OpenApi\Domain\OaToSdkMethodNormalizationPolicy;
@@ -59,8 +60,8 @@ class ShowOaSdkCoverageCommand extends Command
                 self::SCHEMA_FILE,
                 null,
                 InputOption::VALUE_REQUIRED,
-                'path to checked-in OpenAPI schema snapshot',
-                'docs/open-api/openapi.json'
+                'OpenAPI snapshot (uses the local snapshot when present)',
+                OaSchemaDocument::defaultFile()
             )
             ->addOption(
                 self::SHOW_UNCOVERED,

@@ -21,6 +21,8 @@ use Bitrix24\SDK\OpenApi\Infrastructure\Console\SchemaBuilder;
 use Bitrix24\SDK\Services\ServiceBuilder;
 use Bitrix24\SDK\Services\ServiceBuilderFactory;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\PreserveGlobalState;
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
 use Symfony\Component\Console\Command\Command;
@@ -32,13 +34,20 @@ use Symfony\Contracts\HttpClient\ResponseInterface;
 final class SchemaBuilderTest extends TestCase
 {
     private const string WEBHOOK = 'https://example.invalid/rest/1/fixture-only/';
+    private const string OPERATION = '{"post":{"responses":{"200":{"description":"OK"}}}}';
+
+    private static function document(string $paths): string
+    {
+        return '{"openapi":"3.0.0","info":{"title":"Fixture","version":"1"},"paths":{' . $paths . '}}';
+    }
 
     public function testFetchesFullDocumentAndRemovesWebhookBeforeWriting(): void
     {
-        $schema = '{"openapi":"3.0.0","paths":{"/rest.documentation.openapi":{"post":{}}},"servers":[{"url":"https://example.invalid/rest/api/1/fixture-only/"}]}';
+        $schema = self::document('"/rest.documentation.openapi":' . self::OPERATION);
+        $schema = substr($schema, 0, -1) . ',"servers":[{"url":"https://example.invalid/rest/api/1/fixture-only/"}]}';
         $filesystem = $this->createMock(Filesystem::class);
         $filesystem->expects(self::once())->method('dumpFile')->with(
-            'docs/open-api/openapi.json',
+            'var/open-api/openapi.json',
             self::callback(static function (string $snapshot): bool {
                 self::assertStringNotContainsString('fixture-only', $snapshot);
                 $document = json_decode($snapshot, false, flags: JSON_THROW_ON_ERROR);
@@ -56,9 +65,45 @@ final class SchemaBuilderTest extends TestCase
     {
         $filesystem = $this->createMock(Filesystem::class);
         $filesystem->expects(self::once())->method('dumpFile');
-        $schema = '{"openapi":"3.0.0","paths":{"/documentation":{"post":{}},"/main.eventlog.list":{"post":{}}}}';
+        $schema = self::document('"/documentation":' . self::OPERATION . ',"/main.eventlog.list":' . self::OPERATION);
 
         self::assertSame(Command::SUCCESS, $this->build($schema, $filesystem));
+    }
+
+    #[RunInSeparateProcess]
+    #[PreserveGlobalState(false)]
+    public function testBuildsLargeCatalogWithinTheCliMemoryBudget(): void
+    {
+        ini_set('memory_limit', '256M');
+        $paths = '"/rest.documentation.openapi":' . self::OPERATION;
+        $operation = json_encode([
+            'post' => [
+                'responses' => ['200' => ['description' => 'OK']],
+                'parameters' => array_fill(0, 12, ['name' => 'filter', 'in' => 'query', 'schema' => ['type' => 'string']]),
+            ],
+        ], JSON_THROW_ON_ERROR);
+        for ($id = 1; $id <= 10000; ++$id) {
+            $paths .= sprintf(',"/crm.smartprocess%d.list":%s', $id, $operation);
+        }
+
+        $filesystem = $this->createMock(Filesystem::class);
+        $filesystem->expects(self::once())->method('dumpFile')->with(
+            'var/open-api/openapi.json',
+            self::callback(static fn (string $snapshot): bool => str_contains($snapshot, 'crm.smartprocess10000.list'))
+        );
+        self::assertSame(Command::SUCCESS, $this->build(self::document($paths), $filesystem));
+    }
+
+    #[RunInSeparateProcess]
+    #[PreserveGlobalState(false)]
+    public function testUsesEnvironmentWhenNoWebhookOptionIsPassed(): void
+    {
+        $_ENV['BITRIX24_WEBHOOK'] = self::WEBHOOK;
+        $_ENV['BITRIX24_PHP_SDK_PLAYGROUND_WEBHOOK'] = 'https://other.invalid/rest/1/playground/';
+        $filesystem = $this->createMock(Filesystem::class);
+        $filesystem->expects(self::once())->method('dumpFile');
+        $schema = self::document('"/rest.documentation.openapi":' . self::OPERATION);
+        self::assertSame(Command::SUCCESS, $this->build($schema, $filesystem, null));
     }
 
     #[DataProvider('invalidDocuments')]
@@ -72,15 +117,21 @@ final class SchemaBuilderTest extends TestCase
 
     public static function invalidDocuments(): iterable
     {
+        $path = '"/rest.documentation.openapi":' . self::OPERATION;
         yield 'malformed JSON' => ['{'];
-        yield 'empty index' => ['{"openapi":"3.0.0","paths":{}}'];
-        yield 'catalog only' => ['{"openapi":"3.0.0","paths":{"/rest.documentation.index":{}}}'];
-        yield 'index alias' => ['{"openapi":"3.0.0","paths":{"/rest.documentation.index":{},"/documentation":{}}}'];
-        yield 'invalid path item' => ['{"openapi":"3.0.0","paths":{"/rest.documentation.openapi":false}}'];
-        yield 'credential outside servers' => ['{"openapi":"3.0.0","paths":{"/rest.documentation.openapi":{}},"info":{"description":"fixture-only"}}'];
+        yield 'empty index' => [self::document('')];
+        yield 'catalog only' => [self::document('"/rest.documentation.index":' . self::OPERATION)];
+        yield 'index alias' => [self::document('"/rest.documentation.index":' . self::OPERATION . ',"/documentation":' . self::OPERATION)];
+        yield 'invalid path item' => [self::document('"/rest.documentation.openapi":false')];
+        yield 'empty version' => [str_replace('3.0.0', '', self::document($path))];
+        yield 'empty path object' => [self::document('"/rest.documentation.openapi":{}')];
+        yield 'boolean operation' => [self::document('"/rest.documentation.openapi":{"post":false}')];
+        yield 'incomplete operation' => [self::document('"/rest.documentation.openapi":{"post":{}}')];
+        yield 'invalid second path' => [self::document($path . ',"/crm.form.get":false')];
+        yield 'credential outside servers' => [str_replace('Fixture', 'fixture-only', self::document($path))];
     }
 
-    private function build(string $payload, Filesystem $filesystem): int
+    private function build(string $payload, Filesystem $filesystem, ?string $webhook = self::WEBHOOK): int
     {
         $http = $this->createStub(ResponseInterface::class);
         $http->method('getContent')->willReturn($payload);
@@ -88,8 +139,8 @@ final class SchemaBuilderTest extends TestCase
         $response->method('getHttpResponse')->willReturn($http);
         $core = $this->createMock(CoreInterface::class);
         $core->expects(self::once())->method('call')->with('rest.documentation.openapi', [], ApiVersion::v3)->willReturn($response);
-        $factory = $this->createStub(ServiceBuilderFactory::class);
-        $factory->method('initFromWebhook')->willReturn(new ServiceBuilder(
+        $factory = $this->createMock(ServiceBuilderFactory::class);
+        $factory->expects(self::once())->method('initFromWebhook')->with(self::WEBHOOK)->willReturn(new ServiceBuilder(
             $core,
             $this->createStub(BatchOperationsInterface::class),
             $this->createStub(BulkItemsReaderInterface::class),
@@ -97,7 +148,7 @@ final class SchemaBuilderTest extends TestCase
         ));
         $command = new SchemaBuilder($filesystem, new SplashScreen(), new NullLogger(), $factory);
         $output = new BufferedOutput();
-        $status = $command(new ArrayInput([]), $output, self::WEBHOOK);
+        $status = $command(new ArrayInput([]), $output, $webhook);
         self::assertStringNotContainsString('fixture-only', $output->fetch());
 
         return $status;

@@ -26,6 +26,7 @@ use Bitrix24\SDK\Infrastructure\Console\Commands\Metadata\ShowV3FieldMetadataCom
 use Bitrix24\SDK\Infrastructure\Console\Commands\ShowFieldsDescriptionCommand;
 use Bitrix24\SDK\OpenApi\Domain\OaFieldListMethodResolver;
 use Bitrix24\SDK\OpenApi\Domain\OpenApiSchemaEntityReader;
+use Bitrix24\SDK\OpenApi\Domain\OaSchemaDocument;
 use Bitrix24\SDK\OpenApi\Domain\OaSchemaMethodReader;
 use Bitrix24\SDK\OpenApi\Domain\OaSdkCoverageCalculator;
 use Bitrix24\SDK\OpenApi\Domain\OaToSdkMethodNormalizationPolicy;
@@ -48,6 +49,7 @@ use Bitrix24\SDK\Tools\Commands\PerformanceBenchmarks\ListCommand;
 use Monolog\Handler\StreamHandler;
 use Monolog\Logger;
 use Monolog\Processor\MemoryUsageProcessor;
+use Psr\Log\NullLogger;
 use Symfony\Component\Console\Application;
 use Symfony\Component\Console\Input\ArgvInput;
 use Symfony\Component\Dotenv\Dotenv;
@@ -153,6 +155,7 @@ $application->addCommand(
             new ApiEndpointDocumentationUrlResolver(new Symfony\Component\Finder\Finder()),
             new DevWebhookResolver(),
             $filesystem,
+            schemaFile: OaSchemaDocument::defaultFile(),
         ),
     )
 );
@@ -177,7 +180,7 @@ $application->addCommand(
 $application->addCommand(
     new Commands\Documentation\ShowCoverageStatisticsCommand(
         $attributesParser,
-        new ServiceBuilderFactory(new EventDispatcher(), $log),
+        new ServiceBuilderFactory(new EventDispatcher(), new NullLogger()),
         new Symfony\Component\Finder\Finder(),
         new Commands\SplashScreen(),
         new DeprecatedMethods(),

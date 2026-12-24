@@ -14,6 +14,7 @@ declare(strict_types=1);
 namespace Bitrix24\SDK\Infrastructure\Console\Commands\Generator;
 
 use Bitrix24\SDK\CodeGenerator\SelectBuilderCodeGenerator;
+use Bitrix24\SDK\OpenApi\Domain\OaSchemaDocument;
 use Bitrix24\SDK\OpenApi\Domain\OpenApiSchemaEntityReader;
 use InvalidArgumentException;
 use RuntimeException;
@@ -53,7 +54,7 @@ class GenerateSelectBuilderCommand extends Command
     {
         $this
             ->setHelp(
-                'Reads the checked-in OpenAPI snapshot, lets you choose a v3 entity, ' .
+                'Reads the OpenAPI snapshot, lets you choose a v3 entity, ' .
                 'and generates a ready-to-use *SelectBuilder PHP class.'
             )
             ->addArgument(
@@ -84,7 +85,7 @@ class GenerateSelectBuilderCommand extends Command
                 null,
                 InputOption::VALUE_REQUIRED,
                 'Path to the OpenAPI schema snapshot',
-                'docs/open-api/openapi.json'
+                OaSchemaDocument::defaultFile()
             );
     }
 

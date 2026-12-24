@@ -196,6 +196,30 @@ class ShowCoverageStatisticsCommandTest extends TestCase
         }
     }
 
+    #[RunInSeparateProcess]
+    #[PreserveGlobalState(false)]
+    public function testWebhookCanComeFromTheEnvironmentAndAnExplicitOptionTakesPrecedence(): void
+    {
+        $_ENV['BITRIX24_WEBHOOK'] = 'https://example.invalid/rest/1/from-env/';
+        $_ENV['BITRIX24_PHP_SDK_PLAYGROUND_WEBHOOK'] = 'https://other.invalid/rest/1/playground/';
+        foreach ([null, 'https://example.invalid/rest/1/explicit/'] as $webhook) {
+            $tester = $this->runCommand([], [], arguments: ['--show' => 'scope-stat', '--scope' => 'task'], interactive: false, webhook: $webhook);
+            self::assertSame(Command::SUCCESS, $tester->getStatusCode());
+            self::assertStringNotContainsString('.invalid', $tester->getDisplay() . $tester->getErrorOutput());
+        }
+    }
+
+    #[RunInSeparateProcess]
+    #[PreserveGlobalState(false)]
+    public function testMissingWebhookDoesNotFallBackToThePlayground(): void
+    {
+        $_ENV['BITRIX24_WEBHOOK'] = '';
+        $_ENV['BITRIX24_PHP_SDK_PLAYGROUND_WEBHOOK'] = 'https://other.invalid/rest/1/playground/';
+        $tester = $this->runCommand([], [], arguments: ['--show' => 'scope-stat'], interactive: false, expectNoPortal: true, webhook: null);
+        self::assertSame(Command::INVALID, $tester->getStatusCode());
+        self::assertStringContainsString('BITRIX24_WEBHOOK', $tester->getErrorOutput());
+    }
+
     public function testRuntimeFailureDoesNotExposeWebhookOrTrace(): void
     {
         $factory = $this->createStub(ServiceBuilderFactory::class);
@@ -248,7 +272,7 @@ class ShowCoverageStatisticsCommandTest extends TestCase
     /** @param list<string> $portalMethods
      *  @param list<string> $inputs
      */
-    private function runCommand(array $portalMethods, array $inputs, ?AttributesParser $parser = null, array $arguments = [], bool $interactive = true, bool $expectNoPortal = false, ?ServiceBuilderFactory $factory = null, bool $captureStderr = true): CommandTester
+    private function runCommand(array $portalMethods, array $inputs, ?AttributesParser $parser = null, array $arguments = [], bool $interactive = true, bool $expectNoPortal = false, ?ServiceBuilderFactory $factory = null, bool $captureStderr = true, ?string $webhook = 'https://example.com/rest/1/test/'): CommandTester
     {
         $response = $this->createStub(Response::class);
         $response->method('getResponseData')->willReturn(new ResponseData($portalMethods, Time::initWithZeroValues(), new Pagination(null, null)));
@@ -265,8 +289,8 @@ class ShowCoverageStatisticsCommandTest extends TestCase
             $factory = $this->createMock(ServiceBuilderFactory::class);
             $factory->expects(self::never())->method('initFromWebhook');
         } elseif (!$factory instanceof ServiceBuilderFactory) {
-            $factory = $this->createStub(ServiceBuilderFactory::class);
-            $factory->method('initFromWebhook')->willReturn($builder);
+            $factory = $this->createMock(ServiceBuilderFactory::class);
+            $factory->expects(self::once())->method('initFromWebhook')->with($webhook ?? $_ENV['BITRIX24_WEBHOOK'])->willReturn($builder);
         }
 
         if (!$parser instanceof AttributesParser) {
@@ -286,7 +310,11 @@ class ShowCoverageStatisticsCommandTest extends TestCase
         new Application()->addCommand($showCoverageStatisticsCommand);
         $commandTester = new CommandTester($showCoverageStatisticsCommand);
         $commandTester->setInputs($inputs);
-        $commandTester->execute(['--webhook' => 'https://example.com/rest/1/test/', ...$arguments], ['interactive' => $interactive, 'capture_stderr_separately' => $captureStderr]);
+        if ($webhook !== null) {
+            $arguments['--webhook'] = $webhook;
+        }
+
+        $commandTester->execute($arguments, ['interactive' => $interactive, 'capture_stderr_separately' => $captureStderr]);
 
         return $commandTester;
     }

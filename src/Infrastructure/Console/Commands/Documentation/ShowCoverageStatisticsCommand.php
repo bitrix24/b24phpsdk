@@ -15,6 +15,7 @@ namespace Bitrix24\SDK\Infrastructure\Console\Commands\Documentation;
 
 use Bitrix24\SDK\Attributes\Services\AttributesParser;
 use Bitrix24\SDK\Deprecations\DeprecatedMethods;
+use Bitrix24\SDK\Infrastructure\Console\Commands\Metadata\DevWebhookResolver;
 use Bitrix24\SDK\Infrastructure\Console\Commands\SplashScreen;
 use Bitrix24\SDK\Services\ServiceBuilderFactory;
 use InvalidArgumentException;
@@ -66,8 +67,7 @@ class ShowCoverageStatisticsCommand extends Command
                 self::WEBHOOK_URL,
                 null,
                 InputOption::VALUE_REQUIRED,
-                'bitrix24 incoming webhook',
-                ''
+                'Bitrix24 incoming webhook (defaults to BITRIX24_WEBHOOK)'
             )
             ->addOption('show', null, InputOption::VALUE_REQUIRED, 'Report: scope-stat or uncovered')
             ->addOption('scope', null, InputOption::VALUE_REQUIRED, 'Limit the report to a known scope')
@@ -127,10 +127,6 @@ class ShowCoverageStatisticsCommand extends Command
 
         if ($show === 'uncovered' && $scope === null) {
             throw new InvalidArgumentException('--show=uncovered requires --scope.');
-        }
-
-        if ((string)$input->getOption(self::WEBHOOK_URL) === '') {
-            throw new InvalidArgumentException('Provide an incoming webhook with --webhook.');
         }
     }
 
@@ -209,6 +205,7 @@ class ShowCoverageStatisticsCommand extends Command
     {
         try {
             $this->validateOptions($input);
+            $webhook = DevWebhookResolver::resolveForCoverage($input->getOption(self::WEBHOOK_URL));
         } catch (InvalidArgumentException $exception) {
             $this->writeError($input, $output, $exception->getMessage());
 
@@ -218,7 +215,7 @@ class ShowCoverageStatisticsCommand extends Command
         $symfonyStyle = new SymfonyStyle($input, $output);
         try {
             $this->logger->debug('ShowCoverageStatisticsCommand.start');
-            $main = $this->serviceBuilderFactory->initFromWebhook((string)$input->getOption(self::WEBHOOK_URL))->getMainScope()->main();
+            $main = $this->serviceBuilderFactory->initFromWebhook($webhook)->getMainScope()->main();
             $allApiMethods = $main->getAvailableMethods()->getResponseData()->getResult();
             $this->loadAllServiceClasses();
             $sdkClassNames = $this->getAllSdkClassNames('Bitrix24\\SDK');

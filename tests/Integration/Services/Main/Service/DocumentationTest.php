@@ -13,12 +13,10 @@ declare(strict_types=1);
 
 namespace Bitrix24\SDK\Tests\Integration\Services\Main\Service;
 
-use Bitrix24\SDK\Core\Credentials\Scope;
 use Bitrix24\SDK\Core\Exceptions\BaseException;
 use Bitrix24\SDK\Core\Exceptions\TransportException;
-use Bitrix24\SDK\Core\Exceptions\UnknownScopeCodeException;
+use Bitrix24\SDK\OpenApi\Domain\OaSchemaDocument;
 use Bitrix24\SDK\Services\Main\Service\Documentation;
-use Bitrix24\SDK\Services\Main\Service\Main;
 use Bitrix24\SDK\Tests\Integration\Factory;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\TestDox;
@@ -37,10 +35,8 @@ class DocumentationTest extends TestCase
     {
         $documentationResult = $this->documentation->getSchema();
 
-        $schema = json_decode($documentationResult->getPayload(), true, flags: JSON_THROW_ON_ERROR);
-        self::assertIsString($schema['openapi'] ?? null);
-        self::assertIsArray($schema['paths'] ?? null);
-        self::assertNotEmpty($schema['paths']);
+        $schema = OaSchemaDocument::decode($documentationResult->getPayload());
+        self::assertNotEmpty(get_object_vars($schema->paths));
     }
 
     #[\Override]

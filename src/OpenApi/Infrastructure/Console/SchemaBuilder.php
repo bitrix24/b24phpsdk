@@ -14,7 +14,9 @@ declare(strict_types=1);
 
 namespace Bitrix24\SDK\OpenApi\Infrastructure\Console;
 
+use Bitrix24\SDK\Infrastructure\Console\Commands\Metadata\DevWebhookResolver;
 use Bitrix24\SDK\Infrastructure\Console\Commands\SplashScreen;
+use Bitrix24\SDK\OpenApi\Domain\OaSchemaDocument;
 use Bitrix24\SDK\Services\ServiceBuilderFactory;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\Console\Attribute\AsCommand;
@@ -34,8 +36,6 @@ use Symfony\Component\Filesystem\Filesystem;
 )]
 class SchemaBuilder
 {
-    protected const string WEBHOOK = 'webhook';
-
     public function __construct(
         private readonly Filesystem $filesystem,
         private readonly SplashScreen $splashScreen,
@@ -48,32 +48,24 @@ class SchemaBuilder
         InputInterface $input,
         OutputInterface $output,
         #[Option]
-        #[\SensitiveParameter] string $webhook = self::WEBHOOK,
+        #[\SensitiveParameter] ?string $webhook = null,
     ): int {
         $style = new SymfonyStyle($input, $output);
         try {
             $style->writeln($this->splashScreen::get());
             $style->writeln('Building OpenAPI schema...');
 
+            $webhook = DevWebhookResolver::resolveForCoverage($webhook);
             $sb = $this->factory?->initFromWebhook($webhook) ?? ServiceBuilderFactory::createServiceBuilderFromWebhook($webhook);
             $payload = $sb->getMainScope()->documentation()->getSchema()->getPayload();
 
-            $document = json_decode($payload, false, flags: JSON_THROW_ON_ERROR);
-            $paths = $document->paths ?? null;
-            $schemaPath = $paths->{'/rest.documentation.openapi'} ?? null;
-            if ($schemaPath === null && !isset($paths->{'/rest.documentation.index'})) {
-                $schemaPath = $paths->{'/documentation'} ?? null;
-            }
-
-            if (!is_string($document->openapi ?? null) || !is_object($schemaPath)) {
-                $style->error('Expected a full OpenAPI document. The existing snapshot was not replaced.');
-
-                return Command::FAILURE;
-            }
+            $document = OaSchemaDocument::decode($payload);
+            unset($payload);
 
             // The portal includes the authenticated webhook URL in the server list.
             $document->servers = [];
             $snapshot = json_encode($document, JSON_THROW_ON_ERROR);
+            unset($document);
             $key = basename((string)parse_url($webhook, PHP_URL_PATH));
             if ($key === '' || str_contains($snapshot, $key)) {
                 $style->error('The OpenAPI document could not be saved without exposing credentials.');
@@ -81,8 +73,10 @@ class SchemaBuilder
                 return Command::FAILURE;
             }
 
-            $this->filesystem->dumpFile('docs/open-api/openapi.json', $snapshot);
-            $style->success('Schema built successfully into docs/open-api/openapi.json file');
+            // Portal-specific field definitions must stay outside the tracked reference schema.
+            $this->filesystem->mkdir(dirname(OaSchemaDocument::LOCAL_FILE), 0700);
+            $this->filesystem->dumpFile(OaSchemaDocument::LOCAL_FILE, $snapshot);
+            $style->success('Saved the local OpenAPI snapshot to ' . OaSchemaDocument::LOCAL_FILE);
         } catch (\Throwable $exception) {
             $this->logger->critical('SchemaBuilder.error', ['type' => $exception::class]);
             $style->error('Could not build the OpenAPI schema.');
