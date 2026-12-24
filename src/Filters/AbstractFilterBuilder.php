@@ -98,7 +98,7 @@ abstract class AbstractFilterBuilder implements FilterBuilderInterface
      * Add a condition to the filter
      *
      * @param string $field Field name
-     * @param string $operator Operator (=, !=, >, >=, <, <=, in, between)
+     * @param string $operator Operator (=, !=, >, >=, <, <=, in, between, like)
      * @param mixed $value Field value
      * @return static
      */

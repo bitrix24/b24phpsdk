@@ -14,6 +14,7 @@ declare(strict_types=1);
 namespace Bitrix24\SDK\Infrastructure\Console\Commands\Generator;
 
 use Bitrix24\SDK\CodeGenerator\ItemBuilderCodeGenerator;
+use Bitrix24\SDK\OpenApi\Domain\OaSchemaDocument;
 use Bitrix24\SDK\OpenApi\Domain\OpenApiSchemaEntityReader;
 use InvalidArgumentException;
 use RuntimeException;
@@ -52,7 +53,7 @@ class GenerateItemBuilderCommand extends Command
     {
         $this
             ->setHelp(
-                'Reads the checked-in OpenAPI snapshot and generates a ready-to-use *ItemBuilder PHP class ' .
+                'Reads the OpenAPI snapshot and generates a ready-to-use *ItemBuilder PHP class ' .
                 'with typed setter methods for all writable fields of the given operation.'
             )
             ->addArgument(
@@ -83,7 +84,7 @@ class GenerateItemBuilderCommand extends Command
                 null,
                 InputOption::VALUE_REQUIRED,
                 'Path to the OpenAPI schema snapshot',
-                'docs/open-api/openapi.json'
+                OaSchemaDocument::defaultFile()
             );
     }
 

@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace Bitrix24\SDK\Filters\Types;
 
+use Bitrix24\SDK\Core\Exceptions\InvalidArgumentException;
 use Bitrix24\SDK\Filters\AbstractFilterBuilder;
 
 /**
@@ -51,6 +52,29 @@ readonly class StringFieldConditionBuilder
     public function neq(string $value): AbstractFilterBuilder
     {
         return $this->filter->addCondition($this->fieldName, '!=', $value);
+    }
+
+    /**
+     * Match a REST v3 pattern on a field that supports the like operator.
+     *
+     * The pattern is sent unchanged. The server enforces the field's length limit.
+     *
+     * @param string $pattern Use % for any number of characters and _ for one character.
+     * @return AbstractFilterBuilder The original filter with the condition appended.
+     * @throws InvalidArgumentException If the pattern is empty or ends with an unpaired backslash.
+     */
+    public function like(string $pattern): AbstractFilterBuilder
+    {
+        if ($pattern === '') {
+            throw new InvalidArgumentException('like() requires a non-empty pattern.');
+        }
+
+        $trailingBackslashes = strlen($pattern) - strlen(rtrim($pattern, '\\'));
+        if ($trailingBackslashes % 2 === 1) {
+            throw new InvalidArgumentException('A like() pattern cannot end with an unpaired backslash.');
+        }
+
+        return $this->filter->addCondition($this->fieldName, 'like', $pattern);
     }
 
     /**

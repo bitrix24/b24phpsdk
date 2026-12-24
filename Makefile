@@ -40,7 +40,7 @@ help:
 	@echo "php-dev-server-up         - start php dev-server"
 	@echo "php-dev-server-down       - stop php dev-server"
 	@echo "php-cli-bash              - run container php-cli and open shell with arguments"
-	@echo "oa-schema-build           - build current OpenAPI schema into docs/open-api/openapi.json"
+	@echo "oa-schema-build           - build a private snapshot in var/open-api/openapi.json"
 	@echo "sdk-coverage-v1-show     - show SDK API coverage statistics in console"
 	@echo "sdk-coverage-v3-show     - show OA schema snapshot vs SDK v3 coverage"
 	@echo "sdk-coverage-v3-show-uncovered - show OA methods not covered by SDK v3"
@@ -202,8 +202,13 @@ composer:
 
 # dev utilites
 
+# Export only to these targets. Passing the variable by name keeps the URL out of make output and argv.
+oa-schema-build sdk-coverage-v1-show: export BITRIX24_WEBHOOK := $(BITRIX24_WEBHOOK)
+# Decoding and sanitizing a full portal catalog can exceed the image's 128M default.
+OA_PHP := php -d memory_limit=256M
+
 oa-schema-build:
-	docker compose run --rm php-cli php bin/console b24-dev:build-schema --webhook=$(BITRIX24_WEBHOOK)
+	docker compose run --rm -T -e BITRIX24_WEBHOOK php-cli $(OA_PHP) bin/console b24-dev:build-schema
 .PHONY: oa-schema-build
 
 # linters and tests
@@ -1193,7 +1198,7 @@ ngrok-down:
 
 
 debug-show-env:
-	@echo BITRIX24_WEBHOOK $(BITRIX24_WEBHOOK)
+	@echo BITRIX24_WEBHOOK $(if $(BITRIX24_WEBHOOK),configured,unset)
 	@echo DOCUMENTATION_DEFAULT_TARGET_BRANCH $(DOCUMENTATION_DEFAULT_TARGET_BRANCH)
 
 # build documentation
@@ -1205,21 +1210,19 @@ build-documentation:
 	--file=docs/EN/Services/bitrix24-php-sdk-methods.md
 
 sdk-coverage-v1-show:
-	docker compose run --rm -T php-cli php bin/console b24-dev:show-sdk-coverage-statistics \
-	--webhook=$(BITRIX24_WEBHOOK) --show=scope-stat $(ARGS)
+	docker compose run --rm -T -e BITRIX24_WEBHOOK php-cli php bin/console b24-dev:show-sdk-coverage-statistics \
+	--show=scope-stat $(ARGS)
 
 .PHONY: test-integration-coverage-command
 test-integration-coverage-command:
 	docker compose run --rm -T php-cli $(PHPUNIT) tests/Integration/Infrastructure/Console/ShowCoverageStatisticsCommandTest.php
 
 sdk-coverage-v3-show:
-	docker compose run --rm php-cli php bin/console b24-dev:show-oa-sdk-coverage \
-	--schema-file=docs/open-api/openapi.json \
+	docker compose run --rm -T php-cli $(OA_PHP) bin/console b24-dev:show-oa-sdk-coverage \
 	$(ARGS)
 
 sdk-coverage-v3-show-uncovered:
-	docker compose run --rm php-cli php bin/console b24-dev:show-oa-sdk-coverage \
-	--schema-file=docs/open-api/openapi.json \
+	docker compose run --rm -T php-cli $(OA_PHP) bin/console b24-dev:show-oa-sdk-coverage \
 	--show-uncovered
 
 sdk-builder-coverage-v3-show:

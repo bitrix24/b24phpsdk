@@ -48,6 +48,16 @@ class DevWebhookResolverTest extends TestCase
     }
 
     #[Test]
+    public function itAcceptsQuotedMakefileValuesForCoverage(): void
+    {
+        $url = 'https://portal.example/rest/1/token/';
+        foreach (['"', "'"] as $quote) {
+            $this->writeEnv('BITRIX24_WEBHOOK', $quote . $url . $quote);
+            self::assertSame($url, DevWebhookResolver::resolveForCoverage(null));
+        }
+    }
+
+    #[Test]
     public function itUsesExplicitWebhookBeforeEnvironmentVariables(): void
     {
         $this->writeEnv('BITRIX24_PHP_SDK_PLAYGROUND_WEBHOOK', 'https://playground.example/rest/1/token/');

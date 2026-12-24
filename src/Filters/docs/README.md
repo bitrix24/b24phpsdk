@@ -9,6 +9,7 @@ The Bitrix24 PHP SDK provides a type-safe filter builder system for REST 3.0 API
 1. [REST 3.0 Filtering Basics](#rest-30-filtering-basics)
 2. [Type Safety](#type-safety)
 3. [Usage Examples](#usage-examples)
+   - [Matching text with `like()`](#matching-text-with-like)
 4. [Field Type Mapping](#field-type-mapping)
 5. [Migration Guide](#migration-guide)
 
@@ -79,6 +80,7 @@ Find all records where Status = "NEW" AND (ID is 1 or 2, OR ID is 3, 4, or 5):
 | `<`       | less than                     | `["date", "<", "2025-01-01"]` → before January 1, 2025                |
 | `<=`      | less than or equal            | `["price", "<=", 1000]` → price up to **1000** inclusive              |
 | `in`      | one of the values in the list | `["id", "in", [1, 2, 3]]` → id is **1**, **2**, or **3**              |
+| `like`    | match a pattern on supported fields | `["address.city", "like", "Бор%"]` → city starts with **Бор** |
 | `between` | in the range (inclusive)      | `["date", "between", ["2025-01-01", "2025-12-31"]]` → within year 2025|
 
 ---
@@ -128,6 +130,7 @@ For text fields (titles, descriptions):
 ```php
 public function eq(string $value): AbstractFilterBuilder;
 public function neq(string $value): AbstractFilterBuilder;
+public function like(string $pattern): AbstractFilterBuilder;
 public function in(array $values): AbstractFilterBuilder;
 ```
 
@@ -244,6 +247,43 @@ $filter = (new TaskFilter())
 
 // Compile-time error - wrong type:
 // $filter->title()->eq(123); // ❌ TypeError
+```
+
+### Matching text with `like()`
+
+A string field must explicitly support `like`. Support varies by CRM version. For example, [REST v3 lead lists](https://apidocs.bitrix24.com/api-reference/crm/rest-v3/items/crm-entity-list-rest-v3.html) may accept `like` on `address.city` and reject it on `title`. Check the method documentation for field support and pattern length limits.
+
+Use `%` for zero or more characters and `_` for exactly one. The SDK sends the pattern unchanged. For example, `Бор%` matches `Бор` and `Борисоглебск` and excludes `Сосновый Бор`. Escape literal wildcards and backslashes with a backslash. In single-quoted PHP strings, use `'100\%'` for a literal percent sign after `100`, `'A\_B'` for `A_B`, and `'A\\\\B'` for `A\B`.
+
+The builder throws `Bitrix24\SDK\Core\Exceptions\InvalidArgumentException` for an empty pattern or an unpaired trailing backslash. If the server rejects a field or pattern, handle the REST error. Retrying without the condition could return unrelated records.
+
+The SDK's legacy lead service uses REST v1. For a v3 lead list, define the field in your application and call `Core::call()` with `ApiVersion::v3`. Set `BITRIX24_WEBHOOK` to a CRM webhook and replace the example IDs with your test lead IDs.
+
+```php
+use Bitrix24\SDK\Core\Contracts\ApiVersion;
+use Bitrix24\SDK\Filters\AbstractFilterBuilder;
+use Bitrix24\SDK\Filters\Types\StringFieldConditionBuilder;
+use Bitrix24\SDK\Services\ServiceBuilderFactory;
+
+final class LeadFilter extends AbstractFilterBuilder
+{
+    public function city(): StringFieldConditionBuilder
+    {
+        return new StringFieldConditionBuilder('address.city', $this);
+    }
+}
+
+$serviceBuilder = ServiceBuilderFactory::createServiceBuilderFromWebhook(getenv('BITRIX24_WEBHOOK'));
+$filter = (new LeadFilter())
+    ->addCondition('id', 'in', [101, 102, 103, 104, 105])
+    ->city()->like('Бор%');
+
+$response = $serviceBuilder->core->call('crm.lead.list', [
+    'select' => ['id'],
+    'filter' => $filter->toArray(),
+], ApiVersion::v3);
+
+$ids = array_column($response->getResponseData()->getResult()['items'], 'id');
 ```
 
 ### Date Fields
