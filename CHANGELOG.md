@@ -11,10 +11,12 @@
 ### Changed
 
 - Updated the development configuration for Rector 2.9 ([#737](https://github.com/bitrix24/b24phpsdk/pull/737))
+- `make oa-schema-build` now saves the full portal snapshot to `var/open-api/openapi.json`, outside Git. The [v3 CLI tools](docs/EN/coverage-reporting.md#refresh-and-compare-snapshots) prefer this file and fall back to the checked-in snapshot when it is absent. The schema and v1 coverage Make targets pass the webhook by environment variable to keep it out of command output and arguments ([#738](https://github.com/bitrix24/b24phpsdk/pull/738))
 
 ### Fixed
 
-- `Documentation::getSchema()` now requests the complete REST v3 schema even when `documentation` returns an index. The schema command removes authenticated server URLs and preserves the existing snapshot if the response is invalid or still contains the webhook key. The coverage report counts the index and the full document separately ([1dda7a5e](https://github.com/bitrix24/b24phpsdk/commit/1dda7a5e04fd6d6ae75c450871672999058af26b))
+- `Documentation::getSchema()` requests the complete REST v3 schema even when `documentation` returns an index. The coverage report counts the index and full document separately ([1dda7a5e](https://github.com/bitrix24/b24phpsdk/commit/1dda7a5e04fd6d6ae75c450871672999058af26b))
+- Schema generation and method coverage reject indexes, catalog pages and structurally invalid routes. A failed build preserves the previous snapshot. The builder removes authenticated server URLs and refuses to save a file containing the webhook key. The Make targets for building and reading large catalogs now use a 256 MiB PHP memory limit ([0e1562e7](https://github.com/bitrix24/b24phpsdk/commit/0e1562e7be4c6de90b0abc10fd62fc9e364f1064))
 
 ### API coverage
 
@@ -25,9 +27,9 @@ Measured on 2026-12-24 (UTC) from the release candidate.
 | v3 (new) | 174 | 6336 | 6162 | 2.75% | Full OpenAPI snapshot generated locally on the test portal |
 | v1 (legacy) | 249 | 357 | 108 | 69.75% | Methods available to a CRM-scoped test webhook, including global methods |
 
-The v3 catalog includes 5,463 CRM methods, including routes generated for individual smart process types. The SDK still covers 174 methods, as in 3.8.0. The larger catalog explains the lower percentage. The snapshot contains portal-specific field definitions and stays local.
+On the same December 24 snapshot, the 3.8.0 and 3.9.0 coverage tools each matched 174 of 6,336 route names (2.75%). Of the 5,463 CRM routes, 3,986 were generated for 36 smart process types. On the previous snapshot, both versions matched 174 of 578 names (30.10%). The percentage changed with the catalog. LIKE extends existing filters without adding a REST method.
 
-The v1 totals depend on webhook permissions. Both rows measure SDK method coverage. They do not measure test coverage or imply that every method was called.
+The v1 totals depend on webhook permissions. Both reports measure SDK method coverage. Matching a route name does not verify the response or count as a live test.
 
 ## 3.8.0
 
