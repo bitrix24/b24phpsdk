@@ -16,6 +16,19 @@
 
 - `Documentation::getSchema()` now requests the complete REST v3 schema even when `documentation` returns an index. The schema command removes authenticated server URLs and preserves the existing snapshot if the response is invalid or still contains the webhook key. The coverage report counts the index and the full document separately ([1dda7a5e](https://github.com/bitrix24/b24phpsdk/commit/1dda7a5e04fd6d6ae75c450871672999058af26b))
 
+### API coverage
+
+Measured on 2026-12-24 (UTC) from the release candidate.
+
+| REST API | Covered methods | Total methods | Uncovered methods | Coverage | Basis |
+|---|---:|---:|---:|---:|---|
+| v3 (new) | 174 | 6336 | 6162 | 2.75% | Full OpenAPI snapshot generated locally on the test portal |
+| v1 (legacy) | 249 | 357 | 108 | 69.75% | Methods available to a CRM-scoped test webhook, including global methods |
+
+The v3 catalog includes 5,463 CRM methods, including routes generated for individual smart process types. The SDK still covers 174 methods, as in 3.8.0. The larger catalog explains the lower percentage. The snapshot contains portal-specific field definitions and stays local.
+
+The v1 totals depend on webhook permissions. Both rows measure SDK method coverage. They do not measure test coverage or imply that every method was called.
+
 ## 3.8.0
 
 ### Added
