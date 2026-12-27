@@ -277,6 +277,16 @@ class Core implements CoreInterface
                     $this->apiLevelErrorHandler->handle($body);
                     break;
             }
+
+            // The error branches above end in the api-level error handler, which throws only when the
+            // body carries an api-level error. A gateway or proxy answer such as {"message":"Bad gateway"}
+            // passes through it, and there is no Response to return.
+            if (!$response instanceof Response) {
+                throw new TransportException(
+                    sprintf('unexpected response from portal: HTTP %d, method «%s»', $apiCallResponse->getStatusCode(), $apiMethod),
+                    $apiCallResponse->getStatusCode()
+                );
+            }
         } catch (TransportExceptionInterface|DecodingExceptionInterface $exception) {
             // catch Symfony HTTP client transport and response decoding exceptions
             $message = ExceptionContextSanitizer::redactMessage($exception->getMessage());

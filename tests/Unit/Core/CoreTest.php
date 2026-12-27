@@ -27,6 +27,7 @@ use Bitrix24\SDK\Core\Credentials\Scope;
 use Bitrix24\SDK\Core\Credentials\WebhookUrl;
 use Bitrix24\SDK\Core\Exceptions\AuthForbiddenException;
 use Bitrix24\SDK\Core\Exceptions\PortalUnavailableException;
+use Bitrix24\SDK\Core\Exceptions\TransportException;
 use Bitrix24\SDK\Core\Response\DTO\RenewedAuthToken;
 use Bitrix24\SDK\Events\AuthTokenRenewedEvent;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -271,6 +272,102 @@ class CoreTest extends TestCase
         }
 
         $this->assertSame('explicit_connector', $capturedParameters['auth_connector']);
+    }
+
+    /**
+     * @param array<string, mixed> $body
+     */
+    #[DataProvider('nonOkResponseWithoutApiLevelErrorProvider')]
+    #[Test]
+    #[TestDox('call() throws TransportException when a non-200 response carries no api-level error')]
+    public function testCallThrowsTransportExceptionOnNonOkResponseWithoutApiLevelError(int $httpStatus, array $body): void
+    {
+        $response = $this->createStub(ResponseInterface::class);
+        $response->method('getStatusCode')->willReturn($httpStatus);
+        $response->method('toArray')->willReturn($body);
+
+        $apiClient = $this->createStub(ApiClientInterface::class);
+        $apiClient->method('getCredentials')->willReturn(
+            Credentials::createFromWebhook(new WebhookUrl('https://myportal.example.com/rest/1/token/'))
+        );
+        $apiClient->method('getResponse')->willReturn($response);
+
+        $core = new Core(
+            $apiClient,
+            new ApiLevelErrorHandler(new NullLogger()),
+            new EventDispatcher(),
+            new NullLogger()
+        );
+
+        try {
+            $core->call('crm.item.list');
+            $this->fail('A non-200 response without an api-level error must not produce a Response');
+        } catch (TransportException $exception) {
+            $this->assertSame($httpStatus, $exception->getCode());
+            $this->assertStringContainsString('HTTP ' . $httpStatus, $exception->getMessage());
+            $this->assertStringContainsString('crm.item.list', $exception->getMessage());
+            $this->assertStringNotContainsString('Bad gateway', $exception->getMessage());
+        }
+    }
+
+    /**
+     * @return \Generator<string, array{int, array<string, mixed>}>
+     */
+    public static function nonOkResponseWithoutApiLevelErrorProvider(): \Generator
+    {
+        yield '400 with a message only' => [400, ['message' => 'Bad gateway']];
+        yield '403 with an empty list' => [403, []];
+        yield '429 with a result only' => [429, ['result' => []]];
+        yield '502 with a message only' => [502, ['message' => 'Bad gateway']];
+        yield '503 with a message only' => [503, ['message' => 'Bad gateway']];
+    }
+
+    #[Test]
+    #[TestDox('call() throws the same TransportException when the repeated request after expired_token gets a non-200 response without an api-level error')]
+    public function testCallThrowsTransportExceptionOnNonOkResponseAfterExpiredTokenRenewal(): void
+    {
+        $expiredTokenResponse = $this->createStub(ResponseInterface::class);
+        $expiredTokenResponse->method('getStatusCode')->willReturn(401);
+        $expiredTokenResponse->method('toArray')->willReturn(['error' => 'expired_token']);
+
+        $badGatewayResponse = $this->createStub(ResponseInterface::class);
+        $badGatewayResponse->method('getStatusCode')->willReturn(502);
+        $badGatewayResponse->method('toArray')->willReturn(['message' => 'Bad gateway']);
+
+        $credentials = Credentials::createFromOAuth(
+            new AuthToken('old-access-token', 'old-refresh-token', time() - 3600),
+            new ApplicationProfile('client-id', 'client-secret', new Scope(['tasks'])),
+            new Endpoints('https://myportal.example.com', 'https://oauth.bitrix.info/')
+        );
+        $renewedAuthToken = new CredentialsRenewedAuthToken(
+            new AuthToken('new-access-token', 'new-refresh-token', time() + 3600),
+            'member-id',
+            'https://myportal.example.com',
+            'https://oauth.bitrix.info/',
+            ApplicationStatus::subscription(),
+            'myportal.example.com'
+        );
+
+        $apiClient = $this->createStub(ApiClientInterface::class);
+        $apiClient->method('getCredentials')->willReturn($credentials);
+        $apiClient->method('getNewAuthToken')->willReturn($renewedAuthToken);
+        $apiClient->method('getResponse')->willReturnOnConsecutiveCalls($expiredTokenResponse, $badGatewayResponse);
+
+        $core = new Core(
+            $apiClient,
+            new ApiLevelErrorHandler(new NullLogger()),
+            new EventDispatcher(),
+            new NullLogger()
+        );
+
+        try {
+            $core->call('crm.item.list');
+            $this->fail('A non-200 response without an api-level error must not produce a Response');
+        } catch (TransportException $exception) {
+            $this->assertSame(502, $exception->getCode());
+            $this->assertStringContainsString('HTTP 502', $exception->getMessage());
+            $this->assertStringNotContainsString('unknown error', $exception->getMessage());
+        }
     }
 
     /**

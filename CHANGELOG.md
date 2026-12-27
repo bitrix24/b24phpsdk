@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Fixed
+
+- `Core::call()` throws `TransportException` instead of failing with a `TypeError` when the portal, or a proxy in front of it, answers with an error status (400, 403, 429, 503 or any unhandled status) and a body without an api-level error, such as `{"message":"Bad gateway"}`. The message names the HTTP status and the method, not the body ([#735](https://github.com/bitrix24/b24phpsdk/issues/735))
+
 ## 3.9.0
 
 ### Added
